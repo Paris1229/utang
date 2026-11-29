@@ -4,11 +4,15 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.pdf.PdfDocument
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
@@ -97,6 +101,8 @@ class MainActivity : Activity() {
     private var isTermMode = false
     private var nightMode = false
     private var currentScreen = SCREEN_HOME
+    private var editingDebtId: String? = null
+    private var pendingPdfDebtId: String? = null
 
     private external fun nativeTotalCents(amounts: LongArray): Long
 
@@ -107,6 +113,29 @@ class MainActivity : Activity() {
         applySystemBarColors()
         debts.addAll(loadDebts())
         showScreen(SCREEN_HOME)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == CREATE_PDF_REQUEST && resultCode == RESULT_OK) {
+            val uri = data?.data
+            val debtId = pendingPdfDebtId
+            pendingPdfDebtId = null
+            if (uri != null && debtId != null) {
+                val debt = debts.firstOrNull { it.id == debtId }
+                if (debt != null) {
+                    val state = calculateDebtState(debt, todayIso())
+                    val projected = state?.let { buildProjectedRows(debt, it, todayIso()) }
+                    if (state != null) {
+                        writeDebtPdf(uri, debt, state, projected)
+                        return
+                    }
+                }
+                Toast.makeText(this, "Unable to create the PDF.", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     private val pageBackgroundColor: Int
@@ -170,7 +199,11 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         when (currentScreen) {
             SCREEN_DETAILS -> showScreen(SCREEN_PEOPLE)
-            SCREEN_PEOPLE, SCREEN_ADD -> showScreen(SCREEN_HOME)
+            SCREEN_ADD -> {
+                val debtId = editingDebtId
+                if (debtId != null) showDebtDetails(debtId) else showScreen(SCREEN_HOME)
+            }
+            SCREEN_PEOPLE -> showScreen(SCREEN_HOME)
             else -> super.onBackPressed()
         }
     }
@@ -261,6 +294,7 @@ class MainActivity : Activity() {
 
     private fun showScreen(screen: String, debtId: String? = null) {
         currentScreen = screen
+        editingDebtId = if (screen == SCREEN_ADD) debtId else null
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(24), dp(24), dp(24))
@@ -268,7 +302,7 @@ class MainActivity : Activity() {
         when (screen) {
             SCREEN_HOME -> createHomeScreen(content)
             SCREEN_PEOPLE -> createPeopleScreen(content)
-            SCREEN_ADD -> createAddDebtScreen(content)
+            SCREEN_ADD -> createAddDebtScreen(content, debtId)
             SCREEN_DETAILS -> {
                 if (debtId == null || !createDebtDetailsScreen(content, debtId)) {
                     showScreen(SCREEN_PEOPLE)
@@ -497,8 +531,21 @@ class MainActivity : Activity() {
         })
     }
 
-    private fun createAddDebtScreen(content: LinearLayout) {
-        addPageHeader(content, "Add a debt", "Enter the amount and choose how it will be repaid.")
+    private fun createAddDebtScreen(content: LinearLayout, debtId: String? = null) {
+        val editingDebt = debtId?.let { id -> debts.firstOrNull { it.id == id } }
+        if (debtId != null && editingDebt == null) {
+            showScreen(SCREEN_PEOPLE)
+            return
+        }
+        selectedInterestType = editingDebt?.interestType ?: INTEREST_SIMPLE
+        selectedFrequency = editingDebt?.frequency ?: FREQUENCY_MONTHLY
+        isTermMode = editingDebt?.termMonths != null
+        addPageHeader(
+            content,
+            if (editingDebt == null) "Add a debt" else "Edit repayment plan",
+            if (editingDebt == null) "Enter the amount and choose how it will be repaid."
+            else "Payments are retained; changing terms recalculates the balance and history."
+        )
 
         val formCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -509,7 +556,7 @@ class MainActivity : Activity() {
         nameInput = textInput(
             "Person's name",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
-        )
+        ).apply { setText(editingDebt?.name.orEmpty()) }
         formCard.addView(nameInput, verticalParams(bottom = 16))
 
         formCard.addView(label("Principal and interest rate", 15, PRIMARY_TEXT, bold = true))
@@ -519,12 +566,12 @@ class MainActivity : Activity() {
         amountInput = textInput(
             "Principal amount",
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-        )
+        ).apply { editingDebt?.let { setText(centsInputValue(it.principalCents)) } }
         principalAndRate.addView(amountInput, LinearLayout.LayoutParams(0, dp(52), 1.15f))
         rateInput = textInput(
             "Annual rate %",
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-        )
+        ).apply { editingDebt?.let { setText(rateInputValue(it.annualRateBps)) } }
         principalAndRate.addView(rateInput, LinearLayout.LayoutParams(0, dp(52), 0.85f).apply {
             marginStart = dp(8)
         })
@@ -560,7 +607,6 @@ class MainActivity : Activity() {
             }
         )
 
-        isTermMode = false
         formCard.addView(label("Choose what to set", 15, PRIMARY_TEXT, bold = true))
         val planChoices = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -588,10 +634,11 @@ class MainActivity : Activity() {
             "Amount paid each time",
             InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         ).apply {
+            editingDebt?.let { setText(centsInputValue(it.installmentCents)) }
             imeOptions = EditorInfo.IME_ACTION_DONE
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_DONE) {
-                    addDebt()
+                    saveDebt(debtId)
                     true
                 } else {
                     false
@@ -605,10 +652,11 @@ class MainActivity : Activity() {
             "Number of months",
             InputType.TYPE_CLASS_NUMBER
         ).apply {
+            editingDebt?.termMonths?.let { setText(it.toString()) }
             imeOptions = EditorInfo.IME_ACTION_DONE
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_DONE) {
-                    addDebt()
+                    saveDebt(debtId)
                     true
                 } else {
                     false
@@ -638,7 +686,9 @@ class MainActivity : Activity() {
         })
         formCard.addView(frequencyChoices)
 
-        val addButton = primaryButton("Save repayment plan") { addDebt() }
+        val addButton = primaryButton(
+            if (editingDebt == null) "Save repayment plan" else "Save changes"
+        ) { saveDebt(debtId) }
         formCard.addView(addButton, LinearLayout.LayoutParams(-1, dp(52)))
         updatePlanMode()
         refreshChoices()
@@ -737,6 +787,18 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun secondaryButton(title: String, action: () -> Unit): Button {
+        return Button(this).apply {
+            text = title
+            isAllCaps = false
+            textSize = 13f
+            setTextColor(TEAL)
+            setPadding(dp(4), 0, dp(4), 0)
+            background = roundedBackground(TEAL_LIGHT, 12, OUTLINE)
+            setOnClickListener { action() }
+        }
+    }
+
     private fun createDebtDetailsScreen(content: LinearLayout, debtId: String): Boolean {
         val debt = debts.firstOrNull { it.id == debtId } ?: return false
         val today = todayIso()
@@ -777,11 +839,31 @@ class MainActivity : Activity() {
                 }
             )
         }
-        content.addView(summaryCard, verticalParams(bottom = 20))
-        content.addView(
-            primaryButton("Record a payment") { showRecordPayment(debt.id) },
+        content.addView(summaryCard, verticalParams(bottom = 16))
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = roundedBackground(CARD_BACKGROUND, 16, OUTLINE)
+        }
+        actions.addView(
+            primaryButton("Record payment") { showRecordPayment(debt.id) },
             LinearLayout.LayoutParams(-1, dp(52))
         )
+        val secondaryActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        secondaryActions.addView(
+            secondaryButton("Download PDF") { startPdfDownload(debt) },
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(4) }
+        )
+        secondaryActions.addView(
+            secondaryButton("Edit plan") { showScreen(SCREEN_ADD, debt.id) },
+            LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(4) }
+        )
+        actions.addView(secondaryActions, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(8)
+        })
+        content.addView(actions, verticalParams(bottom = 0))
 
         content.addView(
             label("Payments received", 18, PRIMARY_TEXT, bold = true).apply {
@@ -836,7 +918,13 @@ class MainActivity : Activity() {
         return true
     }
 
-    private fun addDebt() {
+    private fun saveDebt(editingDebtId: String? = null) {
+        val editingDebt = editingDebtId?.let { id -> debts.firstOrNull { it.id == id } }
+        if (editingDebtId != null && editingDebt == null) {
+            Toast.makeText(this, "This debt no longer exists.", Toast.LENGTH_LONG).show()
+            showScreen(SCREEN_PEOPLE)
+            return
+        }
         val name = nameInput.text.toString().trim()
         if (name.isEmpty()) {
             nameInput.error = "Enter a person's name"
@@ -869,15 +957,34 @@ class MainActivity : Activity() {
         } else {
             null
         }
-        val startDate = todayIso()
+        val today = todayIso()
+        val startDate = editingDebt?.startDate ?: today
+        val rate = selectedInterestType
+        val frequency = selectedFrequency
         val installmentCents = if (termMonths != null) {
+            val amountToRepay = if (editingDebt == null) {
+                principalCents
+            } else {
+                val draft = editingDebt.copy(
+                    name = name,
+                    principalCents = principalCents,
+                    annualRateBps = annualRateBps,
+                    interestType = rate,
+                    frequency = frequency
+                )
+                calculateDebtState(draft, today)?.balanceCents ?: run {
+                    amountInput.error = "These changes conflict with recorded payments"
+                    amountInput.requestFocus()
+                    return
+                }
+            }
             calculateInstallmentForTerm(
-                principalCents,
+                amountToRepay,
                 annualRateBps,
-                selectedInterestType,
-                selectedFrequency,
+                rate,
+                frequency,
                 termMonths,
-                startDate
+                if (editingDebt == null) startDate else today
             ) ?: run {
                 termInput.error = "These terms cannot be repaid within the selected period"
                 termInput.requestFocus()
@@ -893,41 +1000,57 @@ class MainActivity : Activity() {
                 }
         }
 
-        val newDebt = Debt(
-            id = UUID.randomUUID().toString(),
+        val updatedDebt = Debt(
+            id = editingDebt?.id ?: UUID.randomUUID().toString(),
             name = name,
             principalCents = principalCents,
             annualRateBps = annualRateBps,
-            interestType = selectedInterestType,
-            frequency = selectedFrequency,
+            interestType = rate,
+            frequency = frequency,
             installmentCents = installmentCents,
             termMonths = termMonths,
             startDate = startDate,
-            payments = emptyList()
+            payments = editingDebt?.payments ?: emptyList()
         )
-        val updatedTotal = calculateAggregateTotal(debts + newDebt)
+        if (calculateDebtState(updatedDebt, today) == null) {
+            amountInput.error = "These changes conflict with recorded payments"
+            amountInput.requestFocus()
+            return
+        }
+        val proposedDebts = if (editingDebt == null) {
+            debts + updatedDebt
+        } else {
+            debts.map { if (it.id == updatedDebt.id) updatedDebt else it }
+        }
+        val updatedTotal = calculateAggregateTotal(proposedDebts)
         if (updatedTotal == null) {
             (if (termMonths != null) termInput else installmentInput).error =
                 "These terms produce a balance too large to calculate"
             return
         }
 
-        debts.add(newDebt)
+        val existingIndex = editingDebt?.let { debt -> debts.indexOfFirst { it.id == debt.id } } ?: -1
+        if (existingIndex >= 0) {
+            debts[existingIndex] = updatedDebt
+        } else {
+            debts.add(updatedDebt)
+        }
         saveDebts()
-        nameInput.text.clear()
-        amountInput.text.clear()
-        rateInput.text.clear()
-        installmentInput.text.clear()
-        termInput.text.clear()
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(installmentInput.windowToken, 0)
-        val confirmation = if (termMonths != null) {
+        val confirmation = if (editingDebt != null) {
+            "Repayment plan updated"
+        } else if (termMonths != null) {
             "Debt added — ${formatAmount(installmentCents)} ${frequencyLabel(selectedFrequency).lowercase(Locale.ROOT)}"
         } else {
             "Debt added"
         }
         Toast.makeText(this, confirmation, Toast.LENGTH_LONG).show()
-        showScreen(SCREEN_PEOPLE)
+        if (editingDebt != null) {
+            showDebtDetails(updatedDebt.id)
+        } else {
+            showScreen(SCREEN_PEOPLE)
+        }
     }
 
     private fun refreshChoices() {
@@ -1090,6 +1213,206 @@ class MainActivity : Activity() {
     private fun showDebtDetails(debtId: String) {
         if (debts.none { it.id == debtId }) return
         showScreen(SCREEN_DETAILS, debtId)
+    }
+
+    private fun startPdfDownload(debt: Debt) {
+        pendingPdfDebtId = debt.id
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_TITLE, "${pdfSafeName(debt.name)}-payment-record.pdf")
+        }
+        try {
+            startActivityForResult(intent, CREATE_PDF_REQUEST)
+        } catch (_: Exception) {
+            pendingPdfDebtId = null
+            Toast.makeText(this, "Unable to open the PDF save dialog.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun pdfSafeName(name: String): String {
+        val safe = name.replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-')
+        return safe.ifBlank { "debtee" }.take(80)
+    }
+
+    private fun writeDebtPdf(
+        uri: android.net.Uri,
+        debt: Debt,
+        state: DebtState,
+        projected: List<PaymentRow>?
+    ) {
+        val document = PdfDocument()
+        val pageWidth = 595
+        val pageHeight = 842
+        val left = 30f
+        val right = 565f
+        var y = 48f
+        var pageNumber = 1
+        var page: PdfDocument.Page? = null
+        var canvas: Canvas? = null
+
+        val titlePaint = Paint().apply {
+            isAntiAlias = true
+            textSize = 18f
+            isFakeBoldText = true
+            color = Color.rgb(29, 45, 42)
+        }
+        val headingPaint = Paint().apply {
+            isAntiAlias = true
+            textSize = 12f
+            isFakeBoldText = true
+            color = Color.rgb(22, 124, 112)
+        }
+        val textPaint = Paint().apply {
+            isAntiAlias = true
+            textSize = 9f
+            color = Color.rgb(29, 45, 42)
+        }
+        val mutedPaint = Paint().apply {
+            isAntiAlias = true
+            textSize = 8f
+            color = Color.rgb(113, 129, 125)
+        }
+        val linePaint = Paint().apply {
+            color = Color.rgb(220, 228, 225)
+            strokeWidth = 1f
+        }
+
+        fun startPage() {
+            page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+            canvas = page?.canvas
+            y = 48f
+            val c = canvas ?: return
+            c.drawText(if (pageNumber == 1) "UTANG - PAYMENT RECORD" else debt.name, left, y, mutedPaint)
+            y += 24f
+            c.drawText(debt.name, left, y, titlePaint)
+            y += 24f
+        }
+
+        fun finishPage() {
+            val c = canvas
+            val currentPage = page
+            if (c != null && currentPage != null) {
+                c.drawText("Generated ${todayIso()}  |  Page $pageNumber", left, 824f, mutedPaint)
+                document.finishPage(currentPage)
+            }
+            canvas = null
+            page = null
+            pageNumber++
+        }
+
+        fun ensureSpace(height: Float) {
+            if (y + height > 804f) {
+                finishPage()
+                startPage()
+            }
+        }
+
+        fun drawTable(rows: List<PaymentRow>) {
+            val headings = listOf("DATE", "PAYMENT", "INTEREST", "PRINCIPAL", "BALANCE")
+            val widths = listOf(90f, 105f, 105f, 105f, 130f)
+            ensureSpace(40f)
+            val c = canvas ?: return
+            c.drawRect(left, y, right, y + 24f, Paint().apply {
+                color = Color.rgb(232, 244, 241)
+            })
+            var x = left
+            headings.forEachIndexed { index, heading ->
+                c.drawText(heading, x + 6f, y + 16f, headingPaint.apply { textSize = 8f })
+                x += widths[index]
+            }
+            y += 24f
+
+            for (row in rows) {
+                ensureSpace(22f)
+                val current = canvas ?: return
+                val values = listOf(
+                    formatDate(row.date),
+                    formatAmount(row.amountCents),
+                    formatAmount(row.interestCents),
+                    formatAmount(row.principalCents),
+                    formatAmount(row.balanceCents)
+                )
+                var cellX = left
+                values.forEachIndexed { index, value ->
+                    current.drawText(value, cellX + 6f, y + 15f, textPaint)
+                    cellX += widths[index]
+                }
+                current.drawLine(left, y + 21f, right, y + 21f, linePaint)
+                y += 22f
+            }
+        }
+
+        try {
+            startPage()
+            val c = canvas ?: return
+
+            c.drawText("CURRENT BALANCE", left, y, headingPaint)
+            y += 20f
+            c.drawText(formatAmount(state.balanceCents), left, y + 5f, titlePaint.apply { textSize = 22f })
+            y += 34f
+            c.drawText(
+                "${formatRate(debt.annualRateBps)} - ${debt.interestType.lowercase(Locale.ROOT)} interest",
+                left,
+                y,
+                textPaint
+            )
+            y += 18f
+            c.drawText(
+                "${frequencyLabel(debt.frequency)} - ${formatAmount(debt.installmentCents)} per payment",
+                left,
+                y,
+                textPaint
+            )
+            y += 18f
+            debt.termMonths?.let {
+                c.drawText("Calculated for a $it-month repayment term", left, y, textPaint)
+                y += 18f
+            }
+
+            y += 12f
+            c.drawText("PAYMENTS RECEIVED", left, y, headingPaint)
+            y += 12f
+            if (state.historyRows.isEmpty()) {
+                c.drawText("No payments recorded.", left, y + 10f, textPaint)
+                y += 28f
+            } else {
+                drawTable(state.historyRows)
+            }
+
+            y += 16f
+            ensureSpace(36f)
+            val projectedCanvas = canvas ?: return
+            projectedCanvas.drawText("PROJECTED PAYMENTS", left, y, headingPaint)
+            y += 12f
+            when {
+                projected == null -> {
+                    projectedCanvas.drawText(
+                        "The selected payment amount cannot pay off this debt.",
+                        left,
+                        y + 10f,
+                        textPaint
+                    )
+                    y += 28f
+                }
+                projected.isEmpty() -> {
+                    projectedCanvas.drawText("This debt is paid off.", left, y + 10f, textPaint)
+                    y += 28f
+                }
+                else -> drawTable(projected)
+            }
+
+            finishPage()
+            contentResolver.openOutputStream(uri)?.use { output ->
+                document.writeTo(output)
+                output.flush()
+            } ?: throw java.io.IOException("Could not open the selected PDF location")
+            Toast.makeText(this, "PDF downloaded", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Unable to create the PDF: ${e.message}", Toast.LENGTH_LONG).show()
+        } finally {
+            document.close()
+        }
     }
 
     private fun buildProjectedRows(debt: Debt, state: DebtState, today: String): List<PaymentRow>? {
@@ -1367,6 +1690,12 @@ class MainActivity : Activity() {
         }.format(BigDecimal.valueOf(cents, 2))
     }
 
+    private fun centsInputValue(cents: Long): String =
+        BigDecimal.valueOf(cents, 2).toPlainString()
+
+    private fun rateInputValue(basisPoints: Int): String =
+        BigDecimal.valueOf(basisPoints.toLong(), 2).toPlainString()
+
     private fun formatRate(basisPoints: Int): String =
         "${BigDecimal.valueOf(basisPoints.toLong(), 2).toPlainString()}% APR"
 
@@ -1597,6 +1926,7 @@ class MainActivity : Activity() {
         private const val SCREEN_PEOPLE = "people"
         private const val SCREEN_ADD = "add"
         private const val SCREEN_DETAILS = "details"
+        private const val CREATE_PDF_REQUEST = 4102
         private const val INTEREST_SIMPLE = "simple"
         private const val INTEREST_COMPOUND = "compound"
         private const val FREQUENCY_MONTHLY = "monthly"
