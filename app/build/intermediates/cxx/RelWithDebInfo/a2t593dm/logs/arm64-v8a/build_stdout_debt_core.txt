@@ -1,0 +1,3 @@
+ninja: Entering directory `C:\Users\User\OneDrive\Documents\utang\app\.cxx\RelWithDebInfo\a2t593dm\arm64-v8a'
+[1/2] Building CXX object CMakeFiles/debt_core.dir/debt_math.cpp.o
+[2/2] Linking CXX shared library C:\Users\User\OneDrive\Documents\utang\app\build\intermediates\cxx\RelWithDebInfo\a2t593dm\obj\arm64-v8a\libdebt_core.so

@@ -25,11 +25,11 @@
                 {
                     "source": "C:\\Users\\User\\OneDrive\\Documents\\utang\\app\\src\\main\\res\\values\\strings.xml",
                     "from": {
-                        "startLines": "-1,2",
-                        "startColumns": "-1,4",
-                        "startOffsets": "-1,61",
-                        "endColumns": "-1,59",
-                        "endOffsets": "-1,116"
+                        "startLines": "1,2",
+                        "startColumns": "4,4",
+                        "startOffsets": "17,61",
+                        "endColumns": "42,59",
+                        "endOffsets": "55,116"
                     },
                     "to": {
                         "startLines": "3,4",
@@ -42,9 +42,11 @@
                 {
                     "source": "C:\\Users\\User\\OneDrive\\Documents\\utang\\app\\src\\main\\res\\values\\colors.xml",
                     "from": {
-                        "startLines": "-1",
-                        "startColumns": "-1",
-                        "startOffsets": "-1"
+                        "startLines": "1",
+                        "startColumns": "4",
+                        "startOffsets": "17",
+                        "endColumns": "56",
+                        "endOffsets": "69"
                     },
                     "to": {
                         "startLines": "2",
@@ -52,47 +54,6 @@
                         "startOffsets": "55",
                         "endColumns": "56",
                         "endOffsets": "107"
-                    }
-                }
-            ]
-        },
-        {
-            "outputFile": "C:\\Users\\User\\.gradle\\daemon\\8.9\\com.example.utang.app-mergeDebugResources-2:\\values\\values.xml",
-            "map": [
-                {
-                    "source": "C:\\Users\\User\\OneDrive\\Documents\\utang\\app\\src\\main\\res\\values\\styles.xml",
-                    "from": {
-                        "startLines": "1",
-                        "startColumns": "4",
-                        "startOffsets": "17",
-                        "endLines": "10",
-                        "endColumns": "12",
-                        "endOffsets": "603"
-                    },
-                    "to": {
-                        "startLines": "3",
-                        "startColumns": "4",
-                        "startOffsets": "98",
-                        "endLines": "12",
-                        "endColumns": "12",
-                        "endOffsets": "675"
-                    }
-                },
-                {
-                    "source": "C:\\Users\\User\\OneDrive\\Documents\\utang\\app\\src\\main\\res\\values\\strings.xml",
-                    "from": {
-                        "startLines": "1",
-                        "startColumns": "4",
-                        "startOffsets": "17",
-                        "endColumns": "42",
-                        "endOffsets": "55"
-                    },
-                    "to": {
-                        "startLines": "2",
-                        "startColumns": "4",
-                        "startOffsets": "55",
-                        "endColumns": "42",
-                        "endOffsets": "93"
                     }
                 }
             ]

@@ -1,0 +1,7 @@
+com.example.utang.app-pngs-0 C:\Users\User\OneDrive\Documents\utang\app\build\generated\res\pngs\release
+com.example.utang.app-resValues-1 C:\Users\User\OneDrive\Documents\utang\app\build\generated\res\resValues\release
+com.example.utang.app-packageReleaseResources-2 C:\Users\User\OneDrive\Documents\utang\app\build\intermediates\incremental\release\packageReleaseResources\merged.dir
+com.example.utang.app-packageReleaseResources-3 C:\Users\User\OneDrive\Documents\utang\app\build\intermediates\incremental\release\packageReleaseResources\stripped.dir
+com.example.utang.app-release-4 C:\Users\User\OneDrive\Documents\utang\app\build\intermediates\merged_res\release\mergeReleaseResources
+com.example.utang.app-main-5 C:\Users\User\OneDrive\Documents\utang\app\src\main\res
+com.example.utang.app-release-6 C:\Users\User\OneDrive\Documents\utang\app\src\release\res

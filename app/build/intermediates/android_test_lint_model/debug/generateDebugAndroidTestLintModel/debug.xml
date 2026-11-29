@@ -25,6 +25,6 @@
       type="INSTRUMENTATION_TEST"
       applicationId="com.example.utang.test"
       generatedResourceFolders="build\generated\res\resValues\androidTest\debug"
-      desugaredMethodsFiles="C:\Users\User\.gradle\caches\8.9\transforms\877784720cd95ccbdc9d89f5ed3708fb\transformed\D8BackportedDesugaredMethods.txt">
+      desugaredMethodsFiles="C:\Users\User\.gradle\caches\8.9\transforms\280d6742168e7ecdc65ad6ba79ccb718\transformed\D8BackportedDesugaredMethods.txt">
   </artifact>
 </variant>
