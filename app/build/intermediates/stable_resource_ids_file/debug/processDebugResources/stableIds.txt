@@ -1,0 +1,8 @@
+com.example.utang:style/AppTheme = 0x7f050000
+com.example.utang:drawable/utang_logo_foreground = 0x7f020001
+com.example.utang:mipmap/ic_launcher_round = 0x7f030001
+com.example.utang:drawable/utang_logo = 0x7f020000
+com.example.utang:string/payment_date = 0x7f040001
+com.example.utang:string/app_name = 0x7f040000
+com.example.utang:mipmap/ic_launcher = 0x7f030000
+com.example.utang:color/ic_launcher_background = 0x7f010000

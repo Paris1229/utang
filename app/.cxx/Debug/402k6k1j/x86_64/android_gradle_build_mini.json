@@ -1,0 +1,27 @@
+{
+  "buildFiles": [
+    "C:\\Users\\User\\OneDrive\\Documents\\utang\\app\\src\\main\\cpp\\CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "C:\\Users\\User\\AppData\\Local\\Android\\Sdk\\cmake\\3.22.1\\bin\\ninja.exe",
+      "-C",
+      "C:\\Users\\User\\OneDrive\\Documents\\utang\\app\\.cxx\\Debug\\402k6k1j\\x86_64",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "C:\\Users\\User\\AppData\\Local\\Android\\Sdk\\cmake\\3.22.1\\bin\\ninja.exe",
+    "-C",
+    "C:\\Users\\User\\OneDrive\\Documents\\utang\\app\\.cxx\\Debug\\402k6k1j\\x86_64",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "debt_core::@6890427a1f51a3e7e1df": {
+      "artifactName": "debt_core",
+      "abi": "x86_64",
+      "output": "C:\\Users\\User\\OneDrive\\Documents\\utang\\app\\build\\intermediates\\cxx\\Debug\\402k6k1j\\obj\\x86_64\\libdebt_core.so",
+      "runtimeFiles": []
+    }
+  }
+}

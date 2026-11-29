@@ -1,0 +1,2 @@
+ninja: Entering directory `C:\Users\User\OneDrive\Documents\utang\app\.cxx\Debug\4s4o4m6f\x86'
+ninja: no work to do.

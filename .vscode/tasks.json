@@ -1,0 +1,29 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Run Utang on Android emulator",
+            "detail": "Starts Pixel_4 if needed, then builds and launches Utang. Shortcut: Ctrl+Shift+B.",
+            "type": "shell",
+            "command": "$env:JAVA_HOME = 'C:\\Users\\User\\AppData\\Local\\Programs\\Java\\jdk-17.0.21.1+2'; $env:ANDROID_HOME = 'C:\\Users\\User\\AppData\\Local\\Android\\Sdk'; $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME; $adb = 'C:\\Users\\User\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe'; $deviceLine = & $adb devices | Select-String -Pattern '^emulator-\\d+\\s+device$' | Select-Object -First 1; if (-not $deviceLine) { Start-Process -FilePath 'C:\\Users\\User\\AppData\\Local\\Android\\Sdk\\emulator\\emulator.exe' -ArgumentList @('-avd', 'Pixel_4', '-no-audio'); $deadline = (Get-Date).AddMinutes(3); while (-not $deviceLine -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 2; $deviceLine = & $adb devices | Select-String -Pattern '^emulator-\\d+\\s+device$' | Select-Object -First 1 }; if (-not $deviceLine) { throw 'Timed out waiting for the Pixel_4 emulator to connect to ADB.' } }; $serial = ($deviceLine -split '\\s+')[0]; & $adb -s $serial wait-for-device; $deadline = (Get-Date).AddMinutes(3); $booted = $false; while (-not $booted -and (Get-Date) -lt $deadline) { $booted = (& $adb -s $serial shell getprop sys.boot_completed 2>$null) -eq '1'; if (-not $booted) { Start-Sleep -Seconds 2 } }; if (-not $booted) { throw 'Timed out waiting for Android to finish booting.' }; & 'C:\\Users\\User\\AppData\\Local\\Programs\\Gradle\\gradle-8.9\\bin\\gradle.bat' installDebug --console=plain; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & $adb -s $serial shell am start -n com.example.utang/.MainActivity; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "powershell.exe",
+                    "args": [
+                        "-NoLogo",
+                        "-NoProfile",
+                        "-ExecutionPolicy",
+                        "Bypass",
+                        "-Command"
+                    ]
+                }
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}

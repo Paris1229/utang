@@ -1,0 +1,3 @@
+C:/Users/User/OneDrive/Documents/utang/app/.cxx/Debug/402k6k1j/x86_64/CMakeFiles/debt_core.dir
+C:/Users/User/OneDrive/Documents/utang/app/.cxx/Debug/402k6k1j/x86_64/CMakeFiles/edit_cache.dir
+C:/Users/User/OneDrive/Documents/utang/app/.cxx/Debug/402k6k1j/x86_64/CMakeFiles/rebuild_cache.dir

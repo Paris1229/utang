@@ -1,0 +1,5 @@
+{
+    // F5 debugging is not configured for this native Android app. Press Ctrl+Shift+B to run the emulator task.
+    "version": "0.2.0",
+    "configurations": []
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<incidents format="6" by="lint 8.7.3" type="partial_results">
+    <map id="UnsafeIntentLaunch">
+            <map id="unprotected">
+                <entry
+                    name="com.example.utang.MainActivity"
+                    boolean="true"/>
+            </map>
+    </map>
+    <map id="UnusedResources">
+        <entry
+            name="model"
+            string="color[ic_launcher_background(U)],drawable[utang_logo(U),utang_logo_foreground(U)],mipmap[ic_launcher(U),ic_launcher_round(U)],string[app_name(U),payment_date(U)],style[AppTheme(U)];3^0^2,4^0^2;;;"/>
+    </map>
+
+</incidents>

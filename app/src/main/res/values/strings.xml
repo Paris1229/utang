@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Utang</string>
+    <string name="payment_date">Payment date: %1$s</string>
+</resources>
